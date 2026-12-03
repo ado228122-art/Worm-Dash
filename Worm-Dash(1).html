@@ -1,0 +1,503 @@
+<!doctype html>
+<html lang="ru">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width, initial-scale=1">
+<title>Worm Dash</title>
+<style>
+:root{color-scheme:light;--ink:#172e37;--muted:#415963;--paper:#fffdf5;--green:#d7f192}
+*{box-sizing:border-box}
+body{margin:0;min-height:100dvh;background:#e8f7fc;color:var(--ink);font:16px/1.5 system-ui,sans-serif}
+main{width:min(1120px,100%);margin:auto;padding:20px clamp(14px,4vw,48px) 28px}
+header{display:flex;align-items:center;justify-content:space-between;border-bottom:1px solid #b5d5de;padding-bottom:13px;margin-bottom:20px;font-weight:900}
+header span:last-child{font-size:.82rem;color:var(--muted)}
+[hidden]{display:none!important}
+.intro{display:grid;grid-template-columns:1fr 1fr;border:1px solid #accbd2;border-radius:26px;overflow:hidden;background:var(--paper);box-shadow:0 12px 30px #245a7314}
+.art{position:relative;min-height:320px;background:#aee3f5;overflow:hidden}
+.art canvas{width:100%;height:100%;position:absolute;inset:0}
+.panel{padding:clamp(20px,4vw,42px)}
+h1,h2,p{margin:0}h1{font-size:clamp(43px,7vw,85px);letter-spacing:-.08em;line-height:.95}h2{font-size:clamp(31px,6vw,57px);letter-spacing:-.06em;line-height:1.04}
+.lead{margin:16px 0;color:var(--muted)}
+fieldset{padding:0;border:0;margin:20px 0}
+legend{font-weight:800;margin-bottom:9px}
+.swatches,.legend{display:flex;flex-wrap:wrap;gap:8px}
+.swatch{position:relative;display:grid;place-items:center;cursor:pointer;width:35px;height:35px;border-radius:50%;background:var(--color);border:2px solid #172e3740}
+.swatch:has(:checked){outline:2px solid var(--ink);outline-offset:2px}
+.swatch:has(:checked)::after{content:'✓';font-weight:900;color:#fff;text-shadow:0 1px 3px #000}
+.swatch input{position:absolute;opacity:0}
+.swatch:has(:focus-visible),button:focus-visible,canvas:focus-visible{outline:3px solid #16648a;outline-offset:4px}
+button{font:inherit;font-weight:850;color:var(--ink);background:var(--green);border:1px solid var(--ink);border-radius:100px;padding:10px 24px;cursor:pointer}
+button:hover{background:#e5faa9}
+.legend{list-style:none;padding:0;margin:12px 0 0}
+.legend li{display:flex;align-items:center;gap:5px;font-weight:750;font-size:.81rem;background:#fffdf7;border:1px solid #c8dce2;padding:3px 8px;border-radius:30px}
+.dot{width:11px;height:11px;border:1px solid #172e3750;background:var(--color);border-radius:50%}
+.hud{display:grid;grid-template-columns:1fr auto auto;gap:14px;align-items:center;margin-bottom:10px}
+progress{display:block;width:100%;height:9px;margin-top:3px;accent-color:#487b39}
+#lives{color:#a83144;font-size:1.15rem;white-space:nowrap;letter-spacing:2px}
+#flight{display:block;width:100%;height:auto;border-radius:20px;border:1px solid #93becd;background:#bfeaf7;touch-action:none;cursor:crosshair}
+#play{max-width:min(100%,125dvh);margin:auto}
+.hint{margin-top:8px;color:var(--muted);font-size:.9rem}
+#result{max-width:620px;margin:6vh auto 0;background:var(--paper);border:1px solid #accbd2;border-radius:26px;box-shadow:0 12px 30px #245a7314}
+#result .actions{display:flex;align-items:center;gap:12px;flex-wrap:wrap;margin-top:22px}
+.secondary{background:transparent}
+#breakdown{padding:0;list-style:none;display:flex;gap:8px;flex-wrap:wrap}
+#breakdown li{padding:3px 9px;border-radius:20px;background:#e8f7fc}
+@media(max-width:670px){.intro{grid-template-columns:1fr}.art{min-height:clamp(134px,24dvh,230px)}.intro .panel{padding-top:22px}header{margin-bottom:13px}#play{max-width:min(100%,68dvh)}.hud{gap:7px}.hud button{padding:5px 12px}}
+</style>
+</head>
+<body>
+<main>
+<header><span>Worm Dash</span><span>Лесная аркада</span></header>
+<section class="intro" id="start" aria-labelledby="title">
+  <div class="art"><canvas id="cover" aria-hidden="true"></canvas></div>
+  <div class="panel">
+    <h1 id="title">Worm Dash</h1>
+    <p class="lead">Лети через лес, лавируй между стволами и собирай червячков. Набери <strong>100 баллов</strong>, пока у тебя есть хотя бы одна из <strong>трёх жизней</strong>.</p>
+    <ul class="legend" id="startLegend" aria-label="Баллы за червячков"></ul>
+    <fieldset><legend>Цвет птички</legend><div class="swatches" id="colors"></div></fieldset>
+    <button id="begin">Начать</button>
+    <p class="hint">На ПК используй стрелки или веди мышью. На телефоне коснись поля и веди пальцем.</p>
+  </div>
+</section>
+<section id="play" hidden aria-label="Игровой экран">
+  <div class="hud">
+    <div><strong>Баллы <output id="score">0</output> / 100</strong><progress id="progress" value="0" max="100" aria-label="Прогресс до победы"></progress></div>
+    <span id="lives" role="img"></span>
+    <button id="pause">Пауза</button>
+  </div>
+  <canvas id="flight" tabindex="0" aria-label="Игровое поле" aria-describedby="hint"></canvas>
+  <p class="hint" id="hint">↑ ↓ ← → · мышь · касание</p>
+  <ul class="legend" id="playLegend" aria-label="Баллы за червячков"></ul>
+</section>
+<section class="panel" id="result" hidden aria-labelledby="resultTitle">
+  <h2 id="resultTitle"></h2>
+  <p class="lead" id="resultText"></p>
+  <p id="resultStats"></p>
+  <ul id="breakdown" aria-label="Червячки по цветам"></ul>
+  <div class="actions"><button id="again"></button><button class="secondary" id="choose">Выбрать цвет</button></div>
+</section>
+</main>
+<script>
+'use strict';
+const byId = id => document.getElementById(id);
+const startScreen = byId('start');
+const playScreen = byId('play');
+const resultScreen = byId('result');
+const flight = byId('flight');
+const cover = byId('cover');
+const ctx = flight.getContext('2d');
+const coverCtx = cover.getContext('2d');
+const goal = 100;
+const wormTypes = [
+  {name:'Жёлтый', color:'#f7cf46', points:1, size:12},
+  {name:'Синий', color:'#4075e4', points:2, size:14},
+  {name:'Оранжевый', color:'#fc984a', points:3, size:16},
+  {name:'Зелёный', color:'#72b630', points:4, size:18},
+  {name:'Красный', color:'#e95058', points:5, size:20},
+  {name:'Чёрный', color:'#262938', points:-3, size:17}
+];
+const birdColors = [
+  ['Розовый','#ee79aa'], ['Жёлтый','#f3c743'], ['Голубой','#6dc5e9'],
+  ['Синий','#537be5'], ['Фиолетовый','#a282dc'], ['Зелёный','#78bd61'], ['Красный','#ea6463']
+];
+const signed = value => value > 0 ? '+' + value : '−' + Math.abs(value);
+for (const type of wormTypes) {
+  for (const id of ['startLegend','playLegend']) {
+    const item = document.createElement('li');
+    const dot = document.createElement('span');
+    dot.className = 'dot';
+    dot.style.setProperty('--color', type.color);
+    item.append(dot, signed(type.points));
+    item.setAttribute('aria-label', type.name + ' ' + signed(type.points));
+    byId(id).append(item);
+  }
+}
+let birdColor = birdColors[0][1];
+for (const [name,color] of birdColors) {
+  const label = document.createElement('label');
+  label.className = 'swatch';
+  label.style.setProperty('--color', color);
+  label.title = name;
+  const input = document.createElement('input');
+  input.type = 'radio';
+  input.name = 'bird-color';
+  input.setAttribute('aria-label', name);
+  input.checked = color === birdColor;
+  input.addEventListener('change', () => { birdColor = color; drawCover(); });
+  label.append(input);
+  byId('colors').append(label);
+}
+
+const clamp = (value,min,max) => Math.max(min, Math.min(max,value));
+const random = (min,max) => min + Math.random() * (max-min);
+const keys = new Set();
+const moves = ['ArrowUp','ArrowDown','ArrowLeft','ArrowRight'];
+let game;
+let mode = 'start';
+let raf = 0;
+let lastTime = 0;
+let pointer = null;
+let touchId = null;
+
+function ellipse(c,x,y,rx,ry,color,angle=0) {
+  c.beginPath();
+  c.ellipse(x,y,rx,ry,angle,0,Math.PI*2);
+  c.fillStyle = color;
+  c.fill();
+}
+function scenery(c,w,h,travel) {
+  const sky = c.createLinearGradient(0,0,0,h);
+  sky.addColorStop(0,'#a8def4');
+  sky.addColorStop(1,'#e8f8e9');
+  c.fillStyle = sky;
+  c.fillRect(0,0,w,h);
+  ellipse(c,w*.76,h*.21,h*.102,h*.102,'#fff3c8');
+  for (let i=0;i<5;i++) {
+    const x = ((i*243 + 80 - travel*.22) % (w+250) + w+250) % (w+250) - 100;
+    const y = h*(.13 + (i%3)*.10);
+    ellipse(c,x,y,54,13,'#ffffffa8');
+    ellipse(c,x-12,y-8,25,15,'#ffffffa8');
+  }
+  for (const [base,color,speed] of [[.88,'#a8d7ba',.16],[.98,'#70b596',.36],[1.11,'#459781',.58]]) {
+    c.beginPath();
+    c.moveTo(0,h);
+    for(let x=0;x<=w+10;x+=10) {
+      c.lineTo(x,h*(base+.075*Math.sin((x+travel*speed)/73)+.049*Math.cos((x+travel*speed)/126)));
+    }
+    c.lineTo(w,h);
+    c.fillStyle=color;
+    c.fill();
+  }
+}
+function drawBird(c,x,y,color,time,scale=1) {
+  c.save();
+  c.translate(x,y);
+  c.scale(scale,scale);
+  c.fillStyle = color;
+  c.beginPath();
+  c.moveTo(-14,-4);
+  c.lineTo(-34,-14);
+  c.quadraticCurveTo(-40,-9,-23,10);
+  c.lineTo(-12,10);
+  c.fill();
+  ellipse(c,-3,1,24,16,color,-.13);
+  ellipse(c,12,-8,16,15,color);
+  ellipse(c,9,5,16,9,'#fff9e6');
+  ellipse(c,-8,2,15,7,'#182c4c30',Math.sin(time*16)*.45-.18);
+  ellipse(c,19,-9,4,4,'#152c36');
+  ellipse(c,20,-10,1.3,1.3,'#fff');
+  ellipse(c,19,-2,4,2,'#ee7891');
+  c.fillStyle='#ed9b42';
+  c.beginPath();
+  c.moveTo(25,-6);
+  c.lineTo(35,-2);
+  c.lineTo(25,2);
+  c.fill();
+  c.restore();
+}
+function drawWorm(c,x,y,type,time) {
+  const r = type.size;
+  c.strokeStyle = '#26384133';
+  c.lineWidth = r*.78;
+  c.lineCap = 'round';
+  c.beginPath();
+  c.moveTo(x-r*.82,y+r*.25);
+  c.quadraticCurveTo(x,y+r*.64,x+r*.6,y-r*.25);
+  c.stroke();
+  for(let i=0;i<5;i++) {
+    ellipse(c,x+r*(i*.34-.72),y+Math.sin(i*.9+time*8)*r*.15+r*(.22-i*.1),r*.35,r*.34,type.color);
+  }
+  ellipse(c,x+r*.68,y-r*.28,r*.40,r*.39,type.color);
+  ellipse(c,x+r*.79,y-r*.4,r*.10,r*.11,'white');
+  ellipse(c,x+r*.82,y-r*.39,r*.051,r*.068,'#182b36');
+}
+function drawCover() {
+  const {width,height} = cover.getBoundingClientRect();
+  if (!width || !height) return;
+  const dpi = Math.min(window.devicePixelRatio || 1, 2);
+  cover.width = Math.round(width*dpi);
+  cover.height = Math.round(height*dpi);
+  coverCtx.setTransform(dpi,0,0,dpi,0,0);
+  scenery(coverCtx,width,height,0);
+  const scale = Math.min(width/115,height/82,3.8);
+  drawBird(coverCtx,width*.44,height*.47,birdColor,0,scale);
+  drawWorm(coverCtx,width*.77,height*.52,wormTypes[2],.1);
+  drawWorm(coverCtx,width*.87,height*.40,wormTypes[4],.5);
+  drawWorm(coverCtx,width*.64,height*.69,wormTypes[0],.9);
+}
+new ResizeObserver(drawCover).observe(cover);
+
+function makeGate(x) {
+  const gap = Math.max(164, 213-game.score*.75);
+  const middle = clamp(game.lastMiddle+random(-125,125),gap/2+45,game.h-gap/2-45);
+  game.lastMiddle = middle;
+  return {x,width:60,top:middle-gap/2,bottom:middle+gap/2};
+}
+function addWorm(x,y,typeIndex) {
+  game.worms.push({x,y,typeIndex});
+}
+function seedGap(gate) {
+  const middle = (gate.top+gate.bottom)/2;
+  const types = [0,1,2,3,4,0,1,2,3,4];
+  addWorm(gate.x+gate.width/2,middle,types[Math.floor(random(0,types.length))]);
+  const side = Math.random()<.5 ? -1 : 1;
+  addWorm(gate.x+116,clamp(middle+side*64,34,game.h-34),Math.floor(random(0,5)));
+  addWorm(gate.x+171,clamp(middle-side*70,34,game.h-34),5);
+}
+function startGame() {
+  const small = matchMedia('(max-width: 670px)').matches;
+  const w = small ? 440 : 900;
+  const h = small ? 520 : 475;
+  const dpi = Math.min(window.devicePixelRatio || 1, 2);
+  flight.width = Math.round(w*dpi);
+  flight.height = Math.round(h*dpi);
+  ctx.setTransform(flight.width/w,0,0,flight.height/h,0,0);
+  game = {w,h,x:w*.23,y:h*.5,score:0,lives:3,travel:0,time:0,shield:0,
+    lastMiddle:h*.5,gates:[],worms:[],effects:[],caught:wormTypes.map(()=>0),
+    nextGate:w*.23 + (small ? 245 : 370)};
+  addWorm(game.x+102,h*.5,2);
+  addWorm(game.x+156,h*.5,1);
+  keys.clear();
+  pointer = null;
+  touchId = null;
+  startScreen.hidden = true;
+  resultScreen.hidden = true;
+  playScreen.hidden = false;
+  byId('pause').textContent = 'Пауза';
+  mode = 'playing';
+  updateHud();
+  draw();
+  flight.focus();
+  schedule();
+}
+function updateHud() {
+  byId('score').value = game.score;
+  byId('progress').value = game.score;
+  byId('lives').textContent = '♥'.repeat(game.lives)+'♡'.repeat(3-game.lives);
+  byId('lives').setAttribute('aria-label','Жизней осталось: '+game.lives+' из 3');
+}
+function finish(won) {
+  mode = 'result';
+  playScreen.hidden = true;
+  resultScreen.hidden = false;
+  byId('resultTitle').textContent = won ? 'Победа!' : 'Полёт окончен';
+  byId('resultText').textContent = won
+    ? 'Поздравляем! Ты достигла цели и собрала '+goal+' баллов.'
+    : 'Очень жаль, все три жизни потрачены. Попробуй ещё раз!';
+  const total = game.caught.reduce((sum,count)=>sum+count,0);
+  byId('resultStats').textContent = 'Баллы: '+game.score+' из '+goal+' · Червячки: '+total+' · Столкновения: '+(3-game.lives);
+  const breakdown = byId('breakdown');
+  breakdown.replaceChildren();
+  game.caught.forEach((count,index) => {
+    if (!count) return;
+    const item = document.createElement('li');
+    item.textContent = wormTypes[index].name+' × '+count;
+    breakdown.append(item);
+  });
+  byId('again').textContent = won ? 'Поиграть ещё' : 'Попробовать ещё раз';
+  byId('again').focus();
+}
+function collect(typeIndex) {
+  const type = wormTypes[typeIndex];
+  const previous = game.score;
+  game.caught[typeIndex]++;
+  game.score = clamp(game.score+type.points,0,goal);
+  const delta = game.score-previous;
+  game.effects.push({x:game.x,y:game.y-24,label:delta ? signed(delta) : '0',life:.8});
+  updateHud();
+  if (game.score === goal) finish(true);
+}
+function hit(gate) {
+  game.lives--;
+  updateHud();
+  if (!game.lives) {
+    finish(false);
+    return;
+  }
+  game.y = (gate.top+gate.bottom)/2;
+  game.shield = 1.15;
+  pointer = null;
+  game.effects.push({x:game.x,y:game.y-24,label:'−1 жизнь',life:1.1});
+}
+function step(dt) {
+  const g = game;
+  g.time += dt;
+  const speed = 155 + Math.min(g.score,50)*.85;
+  const distance = speed*dt;
+  g.travel += distance;
+  g.shield = Math.max(0,g.shield-dt);
+  const dx = Number(keys.has('ArrowRight'))-Number(keys.has('ArrowLeft'));
+  const dy = Number(keys.has('ArrowDown'))-Number(keys.has('ArrowUp'));
+  // The world scrolls forward. Horizontal controls only change the lead within the viewport.
+  if (dx || dy) {
+    const length = Math.hypot(dx,dy);
+    g.x += dx/length*103*dt;
+    g.y += dy/length*306*dt;
+  } else if (pointer) {
+    g.x += clamp((pointer.x-g.x)*7,-103,103)*dt;
+    g.y += clamp((pointer.y-g.y)*9,-340,340)*dt;
+  }
+  g.x = clamp(g.x,32,g.w*.70);
+  g.y = clamp(g.y,19,g.h-19);
+  g.nextGate -= distance;
+  if (g.nextGate < g.w+18) {
+    const gate = makeGate(g.nextGate);
+    g.gates.push(gate);
+    seedGap(gate);
+    g.nextGate += g.w<500 ? 285 : 325;
+  }
+  for (const gate of g.gates) {
+    gate.x -= distance;
+    const overlaps = g.x+22>gate.x && g.x-19<gate.x+gate.width;
+    if (!g.shield && overlaps && (g.y-15<gate.top || g.y+15>gate.bottom)) hit(gate);
+    if (mode !== 'playing') return;
+  }
+  for (const worm of g.worms) {
+    worm.x -= distance;
+    const reach = 20 + wormTypes[worm.typeIndex].size*.55;
+    const bob = Math.sin(g.time*4+worm.y)*3;
+    if (Math.hypot(g.x+6-worm.x,g.y-worm.y-bob)<reach) {
+      worm.eaten = true;
+      collect(worm.typeIndex);
+      if (mode !== 'playing') return;
+    }
+  }
+  g.gates = g.gates.filter(gate=>gate.x+gate.width>0);
+  g.worms = g.worms.filter(worm=>!worm.eaten && worm.x>-30);
+  for (const effect of g.effects) { effect.life -= dt; effect.y -= 36*dt; }
+  g.effects = g.effects.filter(effect=>effect.life>0);
+}
+function drawTrunk(x,top,width,height,capY) {
+  const bark = ctx.createLinearGradient(x,0,x+width,0);
+  bark.addColorStop(0,'#845640');
+  bark.addColorStop(.38,'#b78258');
+  bark.addColorStop(1,'#6a4337');
+  ctx.fillStyle = bark;
+  ctx.fillRect(x,top,width,height);
+  for (let i=1;i<=4;i++) {
+    const groove = x+i*12;
+    ctx.fillStyle=i%2 ? '#fadb9b32' : '#522c2638';
+    ctx.fillRect(groove,top,3,height);
+  }
+  ctx.fillStyle='#684333';
+  ctx.fillRect(x,capY,width,6);
+  ctx.fillStyle='#c48c63';
+  ctx.fillRect(x+4,capY+1,width-8,3);
+}
+function draw() {
+  const g = game;
+  scenery(ctx,g.w,g.h,g.travel);
+  for (const gate of g.gates) {
+    drawTrunk(gate.x,0,gate.width,gate.top,gate.top-6);
+    drawTrunk(gate.x,gate.bottom,gate.width,g.h-gate.bottom,gate.bottom);
+  }
+  for(const worm of g.worms) {
+    drawWorm(ctx,worm.x,worm.y+Math.sin(g.time*4+worm.y)*3,wormTypes[worm.typeIndex],g.time);
+  }
+  if (g.shield>0) ellipse(ctx,g.x,g.y,40,31,'#fff6b699');
+  drawBird(ctx,g.x,g.y,birdColor,g.time);
+  ctx.textAlign='center';
+  ctx.font='bold 22px system-ui';
+  for (const effect of g.effects) {
+    ctx.globalAlpha=Math.min(1,effect.life*3);
+    ctx.lineWidth=4;
+    ctx.strokeStyle='#fffdf2';
+    ctx.strokeText(effect.label,effect.x,effect.y);
+    ctx.fillStyle='#193844';
+    ctx.fillText(effect.label,effect.x,effect.y);
+  }
+  ctx.globalAlpha=1;
+  if (mode==='paused') {
+    ctx.fillStyle='#172e377d';
+    ctx.fillRect(0,0,g.w,g.h);
+    ctx.fillStyle='white';
+    ctx.font='900 48px system-ui';
+    ctx.fillText('Пауза',g.w/2,g.h/2);
+  }
+}
+function frame(time) {
+  raf = 0;
+  if (mode !== 'playing') return;
+  const dt = lastTime ? Math.min((time-lastTime)/1000,.034) : 0;
+  lastTime = time;
+  step(dt);
+  if (mode === 'playing') {
+    draw();
+    raf = requestAnimationFrame(frame);
+  }
+}
+function schedule() {
+  cancelAnimationFrame(raf);
+  lastTime = 0;
+  raf = requestAnimationFrame(frame);
+}
+function togglePause() {
+  if (mode === 'playing') {
+    mode = 'paused';
+    keys.clear();
+    pointer = null;
+    touchId = null;
+    byId('pause').textContent = 'Продолжить';
+    draw();
+  } else if (mode === 'paused') {
+    mode = 'playing';
+    byId('pause').textContent = 'Пауза';
+    flight.focus();
+    schedule();
+  }
+}
+function aim(event) {
+  const bounds = flight.getBoundingClientRect();
+  pointer = {x:(event.clientX-bounds.left)/bounds.width*game.w,
+    y:(event.clientY-bounds.top)/bounds.height*game.h};
+  keys.clear();
+}
+flight.addEventListener('pointerdown', event => {
+  if (mode !== 'playing') return;
+  if (event.pointerType !== 'mouse') {
+    if (touchId !== null) return;
+    touchId = event.pointerId;
+    flight.setPointerCapture(event.pointerId);
+  }
+  aim(event);
+});
+flight.addEventListener('pointermove', event => {
+  if (mode==='playing' && (event.pointerId===touchId || (touchId===null && event.pointerType==='mouse'))) aim(event);
+});
+function endTouch(event) {
+  if (event.pointerId === touchId) {
+    touchId = null;
+    pointer = null;
+  }
+}
+flight.addEventListener('pointerup',endTouch);
+flight.addEventListener('pointercancel',endTouch);
+flight.addEventListener('lostpointercapture',endTouch);
+flight.addEventListener('pointerleave',event=>{
+  if (event.pointerType==='mouse') pointer=null;
+});
+document.addEventListener('keydown',event=>{
+  if ((mode==='playing' || mode==='paused') && event.key==='Escape') {
+    if (!event.repeat) togglePause();
+    return;
+  }
+  if (mode!=='playing' || !moves.includes(event.key)) return;
+  event.preventDefault();
+  pointer=null;
+  keys.add(event.key);
+});
+document.addEventListener('keyup',event=>keys.delete(event.key));
+window.addEventListener('blur',()=>{if(mode==='playing') togglePause();});
+byId('pause').addEventListener('click',togglePause);
+byId('begin').addEventListener('click',startGame);
+byId('again').addEventListener('click',startGame);
+byId('choose').addEventListener('click',()=>{
+  mode='start';
+  resultScreen.hidden=true;
+  startScreen.hidden=false;
+  document.querySelector('input[name="bird-color"]:checked').focus();
+  drawCover();
+});
+</script>
+</body>
+</html>
